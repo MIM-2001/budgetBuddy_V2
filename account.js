@@ -18,7 +18,7 @@ export class Transaction {
 }
 
 export class BudgetCategory {
-  constructor(name, amount, flexible, createdAt, id = randomUUID()) {
+  constructor(name, amount, flexible, createdAt, id = randomUUID(), starter = false) {
     if (!name?.trim()) throw new Error('A category needs a name.');
     validAmount(amount, true);
     parseDate(createdAt);
@@ -27,6 +27,7 @@ export class BudgetCategory {
     this.amount = amount;
     this.flexible = Boolean(flexible);
     this.createdAt = createdAt;
+    this.starter = Boolean(starter);
   }
 
   setBudget(amount) {
@@ -116,8 +117,34 @@ export class Account {
     const income = this.monthlyIncome(calendar, date);
     const needs = Math.round(income * 0.50);
     const wants = Math.round(income * 0.30);
-    this.addCategory('Needs', needs, false, date);
-    this.addCategory('Wants', wants, true, date);
-    this.addCategory('Savings', income - needs - wants, false, date);
+    const needsCategory = this.addCategory('Needs', needs, false, date);
+    const wantsCategory = this.addCategory('Wants', wants, true, date);
+    const savingsCategory = this.addCategory('Savings', income - needs - wants, false, date);
+    needsCategory.starter = true;
+    wantsCategory.starter = true;
+    savingsCategory.starter = true;
+  }
+
+  refreshStarterBudgets(calendar, date) {
+    if (!this.categories.some(category => category.starter)) return false;
+    const income = this.monthlyIncome(calendar, date);
+    const needs = Math.round(income * 0.50);
+    const wants = Math.round(income * 0.30);
+    let changed = false;
+    for (const category of this.categories) {
+      if (!category.starter) continue;
+      let amount;
+      if (category.name === 'Needs') amount = needs;
+      else if (category.name === 'Wants') amount = wants;
+      else if (category.name === 'Savings') amount = income - needs - wants;
+      else continue;
+      if (category.amount !== amount) changed = true;
+      category.setBudget(amount);
+    }
+    return changed;
+  }
+
+  markBudgetsCustom() {
+    for (const category of this.categories) category.starter = false;
   }
 }

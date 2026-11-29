@@ -25,7 +25,9 @@ export class ChallengesService {
 
   accept(idea, today) {
     this.checkCurrent(idea, today);
-    this.account.getCategory(idea.categoryId).setBudget(idea.recommended);
+    const category = this.account.getCategory(idea.categoryId);
+    category.setBudget(idea.recommended);
+    category.starter = false;
     this.account.challengeResponses.push({ key: idea.key, answer: 'accepted', date: today });
   }
 

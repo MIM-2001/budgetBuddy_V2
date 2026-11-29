@@ -1,7 +1,7 @@
 import { MonthlyIncomeCalculator, MonthlyExpenseCalculator, SpendingService,
   RecurringService, AffordabilityService } from './services.js';
 import { ChallengesService } from './challenges.js';
-import { daysBetween } from './helpers.js';
+import { daysBetween, today } from './helpers.js';
 
 // Facade: controllers use this one entry point instead of reaching into models,
 // services or DAOs. Services apply the rules; DAOs store what changed.
@@ -71,14 +71,20 @@ export class ServiceHub {
   }
 
   saveBudget(item, date) {
+    this.account.markBudgetsCustom();
     if (item.id) {
       const category = this.account.getCategory(item.id);
       category.setBudget(item.amount);
       category.flexible = item.flexible;
-      this.store(daos => daos.budgets.update(category));
+      this.store(daos => {
+        for (const budget of this.account.categories) daos.budgets.update(budget);
+      });
     } else {
       const category = this.account.addCategory(item.name, item.amount, item.flexible, date);
-      this.store(daos => daos.budgets.insert(category));
+      this.store(daos => {
+        daos.budgets.insert(category);
+        for (const budget of this.account.categories) daos.budgets.update(budget);
+      });
     }
   }
 
@@ -94,7 +100,17 @@ export class ServiceHub {
     let recorded = 0;
     if (item.repeating) {
       recorded = this.recurringService.add(item, date);
-      this.storeSchedule();
+      const budgetsChanged = item.type === 'income'
+        ? this.account.refreshStarterBudgets(this.calendar, date)
+        : false;
+      this.store(daos => {
+        daos.recurring.insertMissing(this.calendar.rules);
+        for (const rule of this.calendar.rules) daos.recurring.update(rule);
+        daos.transactions.insertMissing(this.account.transactions);
+        if (budgetsChanged) {
+          for (const category of this.account.categories) daos.budgets.update(category);
+        }
+      });
     } else {
       const transaction = this.account.addTransaction(item, date);
       if (transaction) this.store(daos => daos.transactions.insert(transaction)); // false = duplicate
@@ -117,14 +133,26 @@ export class ServiceHub {
     }));
   }
 
-  stopRecurring(id) {
+  stopRecurring(id, date = today()) {
     this.recurringService.stop(id);
-    this.store(daos => daos.recurring.update(this.calendar.getRule(id)));
+    const budgetsChanged = this.account.refreshStarterBudgets(this.calendar, date);
+    this.store(daos => {
+      daos.recurring.update(this.calendar.getRule(id));
+      if (budgetsChanged) {
+        for (const category of this.account.categories) daos.budgets.update(category);
+      }
+    });
   }
 
-  changeRecurringAmount(id, amount) {
+  changeRecurringAmount(id, amount, date = today()) {
     this.recurringService.changeAmount(id, amount);
-    this.store(daos => daos.recurring.update(this.calendar.getRule(id)));
+    const budgetsChanged = this.account.refreshStarterBudgets(this.calendar, date);
+    this.store(daos => {
+      daos.recurring.update(this.calendar.getRule(id));
+      if (budgetsChanged) {
+        for (const category of this.account.categories) daos.budgets.update(category);
+      }
+    });
   }
 
   getDashboard(date) {

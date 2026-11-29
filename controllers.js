@@ -99,13 +99,13 @@ export class CalendarController {
   }
 
   handleStop(form) {
-    this.serviceHub.stopRecurring(form.id);
+    this.serviceHub.stopRecurring(form.id, today());
     return { message: this.view.updatedMessage() };
   }
 
   handleChangeAmount(form) {
     const input = this.view.readAmountInput(form);
-    this.serviceHub.changeRecurringAmount(input.id, input.amount);
+    this.serviceHub.changeRecurringAmount(input.id, input.amount, today());
     return { message: this.view.updatedMessage() };
   }
 }

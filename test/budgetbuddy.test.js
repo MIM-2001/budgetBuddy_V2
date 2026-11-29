@@ -141,6 +141,31 @@ test('starter budgets split monthly income 50/30/20 without overwriting custom o
   assert.throws(() => account.createStarterBudgets(calendar, '2026-11-24'));
 });
 
+test('adding or changing recurring income refreshes starter budgets on the overview', () => {
+  const account = new Account('2026-11-24');
+  const calendar = new FinancialCalendar();
+  const hub = new ServiceHub(account, calendar);
+  hub.saveTransaction({ type: 'income', name: 'Job', amount: 200000,
+    date: '2026-11-24', startDate: '2026-11-24', repeating: true,
+    frequency: 'monthly', days: [] }, '2026-11-24');
+  account.createStarterBudgets(calendar, '2026-11-24');
+  assert.deepEqual(account.categories.map(c => c.amount), [100000, 60000, 40000]);
+
+  hub.saveTransaction({ type: 'income', name: 'Side job', amount: 100000,
+    date: '2026-11-24', startDate: '2026-11-24', repeating: true,
+    frequency: 'monthly', days: [] }, '2026-11-24');
+  assert.deepEqual(account.categories.map(c => c.amount), [150000, 90000, 60000]);
+  assert.equal(hub.getDashboard('2026-11-24').income, 300000);
+
+  hub.saveBudget({ id: account.categories[0].id, name: 'Needs', amount: 120000,
+    flexible: false }, '2026-11-24');
+  hub.saveTransaction({ type: 'income', name: 'Bonus', amount: 50000,
+    date: '2026-11-24', startDate: '2026-11-24', repeating: true,
+    frequency: 'monthly', days: [] }, '2026-11-24');
+  assert.equal(account.categories[0].amount, 120000);
+  assert.equal(hub.getDashboard('2026-11-24').income, 350000);
+});
+
 test('JSON reload restores class objects, denied suggestions and recurrence cursors', () => {
   const folder = mkdtempSync(join(tmpdir(), 'budgetbuddy-test-'));
   try {

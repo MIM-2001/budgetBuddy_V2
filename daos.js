@@ -54,7 +54,7 @@ export class TransactionDAO extends RecordDAO {
 
 export class BudgetDAO extends RecordDAO {
   rows() { return this.storage.data.account.categories; }
-  toObject(row) { return new BudgetCategory(row.name, row.amount, row.flexible, row.createdAt, row.id); }
+  toObject(row) { return new BudgetCategory(row.name, row.amount, row.flexible, row.createdAt, row.id, row.starter); }
 }
 
 export class RecurringDAO extends RecordDAO {
