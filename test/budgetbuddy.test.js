@@ -166,6 +166,19 @@ test('adding or changing recurring income refreshes starter budgets on the overv
   assert.equal(hub.getDashboard('2026-11-24').income, 350000);
 });
 
+test('budget percentages convert against income and cannot exceed 100 percent', () => {
+  const account = new Account('2026-11-24');
+  const calendar = new FinancialCalendar();
+  calendar.addRule({ type: 'income', name: 'Job', amount: 200000,
+    frequency: 'monthly', startDate: '2026-11-01' });
+  const hub = new ServiceHub(account, calendar);
+  hub.saveBudget({ name: 'Needs', amount: 100000, percentage: null, flexible: false }, '2026-11-24');
+  hub.saveBudget({ name: 'Wants', amount: null, percentage: 30, flexible: true }, '2026-11-24');
+  assert.deepEqual(account.categories.map(c => c.amount), [100000, 60000]);
+  assert.throws(() => hub.saveBudget({ name: 'Savings', amount: null, percentage: 21,
+    flexible: false }, '2026-11-24'), /100%/);
+});
+
 test('JSON reload restores class objects, denied suggestions and recurrence cursors', () => {
   const folder = mkdtempSync(join(tmpdir(), 'budgetbuddy-test-'));
   try {

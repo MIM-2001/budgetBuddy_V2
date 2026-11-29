@@ -74,7 +74,7 @@ export class BudgetController {
   }
 
   show(date, values) {
-    return this.view.render(this.serviceHub.getBudgets(date), values);
+    return this.view.render(this.serviceHub.getBudgets(date), values, this.serviceHub.getBudgetSummary(date));
   }
 
   handleSave(form, date) {

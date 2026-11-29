@@ -18,6 +18,13 @@ function readAmount(text, allowZero = false) {
   return cents;
 }
 
+function readPercentage(text) {
+  if (!/^(?:100(?:\.0{1,2})?|\d{1,2}(?:\.\d{1,2})?)$/.test((text || '').trim())) {
+    throw new Error('Enter a percentage from 0 to 100, with up to two decimal places.');
+  }
+  return Number(text);
+}
+
 // Cents -> "12.50" for an input box (no dollar sign or commas).
 function dollars(cents) {
   return (cents / 100).toFixed(2);
@@ -216,26 +223,47 @@ ${form}`;
 }
 
 export class BudgetView {
-  render(items, values = {}) {
+  render(items, values = {}, summary = {}) {
+    const income = summary.income || 0;
+    const allocated = summary.allocated || 0;
+    const remaining = summary.remaining || 0;
+    const allocatedPercent = income ? (allocated / income) * 100 : 0;
+    const remainingPercent = income ? (remaining / income) * 100 : 0;
+    const summaryHtml = `<p><b>Estimated monthly income:</b> ${money(income)}<br>
+<b>Allocated:</b> ${money(allocated)} (${allocatedPercent.toFixed(1)}%)<br>
+<b>Unallocated:</b> ${money(Math.max(0, remaining))} (${Math.max(0, remainingPercent).toFixed(1)}%)</p>
+<p><progress max="100" value="${Math.min(100, allocatedPercent).toFixed(1)}" aria-label="${allocatedPercent.toFixed(1)} percent of income allocated"></progress>
+ ${allocatedPercent.toFixed(1)}% allocated</p>`;
     const rows = items.map(item => [escapeHtml(item.name), money(item.amount), money(item.spent),
       item.flexible ? 'eligible after 28 days' : 'protected',
       `<form method="post" action="/budgets/edit"><input type="hidden" name="id" value="${escapeHtml(item.id)}">` +
-      `<label>$<input type="number" name="amount" min="0" step="0.01" value="${dollars(item.amount)}" required></label> ` +
+      `<label><input type="number" name="percentage" min="0" max="100" step="0.01" value="${(item.percentage || 0).toFixed(1)}" required>%</label> ` +
+      `<span>(${money(item.amount)} monthly)</span> ` +
       `<label><input type="checkbox" name="flexible" value="yes"${item.flexible ? ' checked' : ''}> Allow challenges</label> ` +
       '<button>Save</button></form>']);
-    return `${table(['Category', 'Monthly budget', 'Spent', 'Challenges', 'Edit'], rows)}
+    const tableRows = rows.map((row, index) =>
+      [row[0], row[1], `${(items[index].percentage || 0).toFixed(1)}%`, row[2], row[3], row[4]]);
+    return `${summaryHtml}
+${table(['Category', 'Monthly budget', 'Income %', 'Spent', 'Challenges', 'Edit'], tableRows)}
 <h3>Add a category</h3>
 <form method="post" action="/budgets/add">
 <p><label>Category name: <input name="name" value="${escapeHtml(values.name)}" required></label></p>
-<p><label>Monthly budget: $<input type="number" name="amount" min="0" step="0.01" value="${escapeHtml(values.amount)}" required></label></p>
+<p><label>Income percentage: <input type="number" name="percentage" min="0" max="100" step="0.01" value="${escapeHtml(values.percentage)}"></label></p>
+<p><label>Or monthly budget: $<input type="number" name="amount" min="0" step="0.01" value="${escapeHtml(values.amount)}"></label></p>
 <p><label><input type="checkbox" name="flexible" value="yes"${values.flexible ? ' checked' : ''}> Allow budget-reduction recommendations for this category</label></p>
 <p><button>Add</button></p>
 </form>`;
   }
 
   readInput(form) {
-    return { id: form.id || '', name: form.name || '', amount: readAmount(form.amount, true),
-      flexible: form.flexible === 'yes' };
+    const percentage = String(form.percentage || '').trim();
+    return {
+      id: form.id || '',
+      name: form.name || '',
+      amount: percentage ? null : readAmount(form.amount, true),
+      percentage: percentage ? readPercentage(percentage) : null,
+      flexible: form.flexible === 'yes'
+    };
   }
 
   savedMessage() {

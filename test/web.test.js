@@ -125,6 +125,14 @@ test('transactions, recurring items and budgets can be added and changed on the 
     assert.equal(load(file).account.categories[1].name, 'Pets');
     assert.equal(load(file).account.getCategory(category.id).amount, 45025);
     assert.equal(load(file).account.getCategory(category.id).flexible, false);
+    const budgetPage = await app.get('/budgets');
+    assert.match(budgetPage, /Estimated monthly income:/);
+    assert.match(budgetPage, /<progress[^>]*aria-label=/);
+    assert.match(budgetPage, /Income %/);
+    await app.post('/budgets/edit', { id: category.id, percentage: '60' });
+    assert.equal(load(file).account.getCategory(category.id).amount, 60000);
+    assert.match(await app.post('/budgets/add', { name: 'Too Much', percentage: '50' }),
+      /cannot allocate more than 100%/);
   } finally { await app.stop(); }
 }));
 

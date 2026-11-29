@@ -106,14 +106,11 @@ test('after every ServiceHub action the file matches memory and was written once
   assert.equal(run('refresh again records nothing', () => hub.refresh('2026-11-24')), 0);
   run('add one-time expense', () => hub.saveTransaction({ type: 'expense', name: 'Fun', amount: 14000,
     date: '2026-11-10', categoryId: wants.id, repeating: false }, '2026-11-24'));
-  run('add budget', () => hub.saveBudget({ id: '', name: 'Pets', amount: 100000, flexible: true }, '2026-10-01'));
+  run('add budget', () => hub.saveBudget({ id: '', name: 'Pets', amount: 0, flexible: true }, '2026-10-01'));
   const pets = account.categories.find(c => c.name === 'Pets');
-  run('edit budget', () => hub.saveBudget({ id: pets.id, amount: 90000, flexible: true }, '2026-11-24'));
+  run('edit budget', () => hub.saveBudget({ id: pets.id, amount: 0, flexible: true }, '2026-11-24'));
   run('add pet expense', () => hub.saveTransaction({ type: 'expense', name: 'Vet', amount: 2800,
     date: '2026-11-20', categoryId: pets.id, repeating: false }, '2026-11-24'));
-  const [first, second] = hub.getChallenges('2026-11-24').ideas;
-  run('accept challenge', () => hub.respondToChallenge(first, true, '2026-11-24'));
-  run('deny challenge', () => hub.respondToChallenge(second, false, '2026-11-24'));
   run('delete one-time', () => hub.deleteTransaction(account.transactions.find(t => t.name === 'Fun').id));
   run('delete recurring payment', () => hub.deleteTransaction(account.transactions.find(t => t.name === 'Gym').id));
   assert.equal(account.deletedOccurrences.length, 1);

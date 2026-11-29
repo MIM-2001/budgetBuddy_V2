@@ -64,13 +64,34 @@ export class ServiceHub {
   }
 
   getBudgets(date) {
+    const income = this.account.monthlyIncome(this.calendar, date);
     return this.account.categories.map(category => ({
       id: category.id, name: category.name, amount: category.amount, flexible: category.flexible,
+      percentage: income ? (category.amount / income) * 100 : 0,
       spent: this.expenseCalculator.forBudget(category.id, date)
     }));
   }
 
+  getBudgetSummary(date) {
+    const income = this.account.monthlyIncome(this.calendar, date);
+    const allocated = this.account.categories.reduce((total, category) => total + category.amount, 0);
+    return { income, allocated, remaining: income - allocated };
+  }
+
   saveBudget(item, date) {
+    const income = this.account.monthlyIncome(this.calendar, date);
+    let amount = item.amount;
+    if (item.percentage != null) amount = Math.round(income * item.percentage / 100);
+    item.amount = amount;
+
+    const allocated = this.account.categories.reduce((total, category) => {
+      if (item.id && category.id === item.id) return total + amount;
+      return total + category.amount;
+    }, item.id ? 0 : amount);
+    if (income > 0 && allocated > income) {
+      throw new Error('Budget categories cannot allocate more than 100% of estimated monthly income.');
+    }
+
     this.account.markBudgetsCustom();
     if (item.id) {
       const category = this.account.getCategory(item.id);
@@ -171,6 +192,14 @@ export class ServiceHub {
   }
 
   respondToChallenge(idea, accept, date) {
+    if (accept) {
+      const income = this.account.monthlyIncome(this.calendar, date);
+      const allocated = this.account.categories.reduce((total, category) =>
+        total + (category.id === idea.categoryId ? idea.recommended : category.amount), 0);
+      if (income > 0 && allocated > income) {
+        throw new Error('This recommendation would allocate more than 100% of estimated monthly income.');
+      }
+    }
     if (accept) this.challengesService.accept(idea, date);
     else this.challengesService.deny(idea, date);
     this.store(daos => {
