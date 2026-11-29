@@ -20,6 +20,10 @@ bash run.command
 Then open http://127.0.0.1:4000 in a browser. Press Ctrl+C in the terminal to stop.
 Every change is saved immediately, so there is no Save and Exit button.
 
+Transaction history and recurring schedules are managed together on the
+Transactions & Recurring page. The history shows recorded occurrences; the schedule
+lets you review and change future payments.
+
 With Node.js 20+ on your PATH, `node main.js` also works. To use another port:
 
 ```bash

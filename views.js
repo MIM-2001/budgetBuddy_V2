@@ -42,8 +42,7 @@ export class PageView {
   render(title, body, messages = [], error = '', showMenu = true) {
     const menu = `<p>
 <a href="/">Overview</a> |
-<a href="/transactions">Transactions</a> |
-<a href="/recurring">Recurring Items</a> |
+<a href="/transactions">Transactions &amp; Recurring</a> |
 <a href="/budgets">Budgets</a> |
 <a href="/affordability">Affordability</a> |
 <a href="/challenges">Challenges</a>
@@ -166,15 +165,17 @@ ${repeatField}
     return { type, name: form.name, amount, date, startDate: date, categoryId, repeating, frequency, days };
   }
 
-  render(items, form) {
+  render(items, form, recurringSection = '') {
     const rows = items.map(item => [escapeHtml(item.date), escapeHtml(item.type), escapeHtml(item.name),
       money(item.amount), escapeHtml(item.categoryName), item.recurring ? 'Yes' : 'No',
       `<form method="post" action="/transactions/delete" onsubmit="return confirm('Delete this transaction?')">` +
       `<input type="hidden" name="id" value="${escapeHtml(item.id)}"><button>Delete</button></form>`]);
-    return `${items.length ? table(['Date', 'Type', 'Name', 'Amount', 'Category', 'Recurring', ''], rows) :
+    return `<h2>Transaction history</h2>
+${items.length ? table(['Date', 'Type', 'Name', 'Amount', 'Category', 'Recurring', ''], rows) :
       '<p>No transactions yet.</p>'}
 <h3>Add a transaction</h3>
-${form}`;
+${form}
+${recurringSection}`;
   }
 
   savedMessage(result) {
@@ -183,7 +184,7 @@ ${form}`;
   }
 
   deletedMessage() {
-    return 'Deleted this entry. Any recurring rule still continues; stop it under Recurring Items.';
+    return 'Deleted this entry. Any recurring rule still continues; stop it in the recurring schedule below.';
   }
 }
 
@@ -198,7 +199,8 @@ export class CalendarView {
         escapeHtml(item.frequency) + (item.frequency === 'days' ? ' ' + escapeHtml(item.days.join(',')) : ''),
         item.active ? 'next ' + escapeHtml(item.nextDate) : 'stopped', actions];
     });
-    return `${items.length ? table(['Name', 'Type', 'Amount', 'Frequency', 'Status', 'Change future payments'], rows) :
+    return `<h2>Recurring schedule</h2>
+${items.length ? table(['Name', 'Type', 'Amount', 'Frequency', 'Status', 'Change future payments'], rows) :
       '<p>No recurring items yet.</p>'}
 <h3>Add a recurring item</h3>
 ${form}`;

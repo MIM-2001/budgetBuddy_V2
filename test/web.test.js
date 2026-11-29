@@ -98,7 +98,11 @@ test('transactions, recurring items and budgets can be added and changed on the 
     await app.post('/transactions/add', { type: 'expense', name: 'Lunch', amount: '20', date: today(), categoryId: category.id });
     const lunch = load(file).account.transactions.find(t => t.name === 'Lunch');
     assert.equal(lunch.amount, 2000);
-    assert.match(await app.get('/transactions'), /Lunch<\/td><td>\$20\.00<\/td><td>Wants/);
+    const combinedPage = await app.get('/transactions');
+    assert.match(combinedPage, /<h2>Transaction history<\/h2>/);
+    assert.match(combinedPage, /Lunch<\/td><td>\$20\.00<\/td><td>Wants/);
+    assert.match(combinedPage, /<h2>Recurring schedule<\/h2>/);
+    assert.doesNotMatch(combinedPage, /<a href="\/recurring">/);
     assert.match(await app.post('/transactions/delete', { id: lunch.id }), /Deleted this entry/);
     assert.equal(load(file).account.transactions.length, 1);
 

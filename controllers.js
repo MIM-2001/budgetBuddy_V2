@@ -51,8 +51,9 @@ export class TransactionController {
     return this.view.form(action, this.serviceHub.getBudgets(date), date, settings);
   }
 
-  show(date, values) {
-    return this.view.render(this.serviceHub.getTransactions(), this.form('/transactions/add', date, { values }));
+  show(date, values, recurringSection = '') {
+    return this.view.render(this.serviceHub.getTransactions(), this.form('/transactions/add', date, { values }),
+      recurringSection);
   }
 
   handleSave(form, date, alwaysRecurring = false) {
@@ -165,12 +166,18 @@ export class AppController {
     this.view = view;
     this.serviceHub = serviceHub;
     this.messages = []; // Shown once, on the next page.
+    const transactionPage = {
+      show: (date, values) => transactions.show(date, values, recurring.show(date))
+    };
+    const recurringPage = {
+      show: (date, values) => transactions.show(date, {}, recurring.show(date, values))
+    };
 
     // GET: show a page.
     this.pages = {
       '/': { title: 'Overview', controller: overview },
-      '/transactions': { title: 'Transactions', controller: transactions },
-      '/recurring': { title: 'Recurring Items', controller: recurring },
+      '/transactions': { title: 'Transactions & Recurring', controller: transactionPage },
+      '/recurring': { title: 'Transactions & Recurring', controller: recurringPage },
       '/budgets': { title: 'Monthly Budgets', controller: budgets },
       '/affordability': { title: 'Can I Afford This?', controller: affordability },
       '/challenges': { title: 'Challenges: Budget Recommendations', controller: challenges },
@@ -198,6 +205,7 @@ export class AppController {
   // Returns { redirect } or { status, html }. The web server sends it.
   handle(method, path, form = {}, date = today()) {
     const pagePath = '/' + path.split('/')[1]; // "/budgets/add" belongs to "/budgets"
+    const canonicalPagePath = pagePath === '/recurring' ? '/transactions' : pagePath;
     const action = this.actions[path];
     const complete = this.serviceHub.setupState().complete;
     const known = method === 'POST' ? action : method === 'GET' && (this.pages[path] || action);
@@ -212,14 +220,15 @@ export class AppController {
 
     const page = this.pages[pagePath];
     if (method === 'GET') {
-      if (action) return { redirect: pagePath }; // A form address typed into the browser.
+      if (action) return { redirect: canonicalPagePath }; // A form address typed into the browser.
+      if (path === '/recurring') return { redirect: '/transactions' };
       return this.render(page.title, page.controller.show(date));
     }
     try {
       const result = action(form, date);
       if (result.body) return this.render(page.title, result.body);
       this.messages.push(result.message);
-      return { redirect: pagePath };
+      return { redirect: canonicalPagePath };
     } catch (error) {
       // Disk errors are fatal rather than pretending to save.
       if (error.code) throw error;
